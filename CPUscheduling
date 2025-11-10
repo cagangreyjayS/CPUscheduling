@@ -1,0 +1,127 @@
+
+import java.util.*;
+
+public class CPUschedule {
+
+    static class Process {
+        String id;
+        int at, bt, rt, ct, tat, wt;
+        Process(String id, int at, int bt) {
+            this.id = id;
+            this.at = at;
+            this.bt = bt;
+            this.rt = bt;
+        }
+    }
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        int choice;
+
+        // Menu with validation
+        while (true) {
+            System.out.println("\n=== CPU SCHEDULING MENU ===");
+            System.out.println("1. Round Robin (Preemptive)");
+            System.out.println("2. Round Robin (Non-Preemptive)");
+            System.out.print("Enter choice: ");
+            if (sc.hasNextInt()) {
+                choice = sc.nextInt();
+                if (choice == 1 || choice == 2) break;
+            } else sc.next();
+            System.out.println("Invalid input. Try again.");
+        }
+
+        System.out.print("Number of processes: ");
+        int n = sc.nextInt();
+        List<Process> list = new ArrayList<>();
+
+        for (int i = 0; i < n; i++) {
+            System.out.print("Process ID: ");
+            String id = sc.next();
+            System.out.print("Arrival Time: ");
+            int at = sc.nextInt();
+            System.out.print("Burst Time: ");
+            int bt = sc.nextInt();
+            list.add(new Process(id, at, bt));
+        }
+
+        System.out.print("Time Quantum: ");
+        int tq = sc.nextInt();
+
+        if (choice == 1) roundRobin(list, tq, true);
+        else roundRobin(list, tq, false);
+    }
+
+    static void roundRobin(List<Process> list, int tq, boolean preemptive) {
+        list.sort(Comparator.comparingInt(p -> p.at));
+        Queue<Process> q = new LinkedList<>();
+        List<String> gantt = new ArrayList<>();
+        List<Integer> timeline = new ArrayList<>();
+        int time = 0, done = 0;
+
+        timeline.add(0);
+        while (done < list.size()) {
+            for (Process p : list)
+                if (p.at <= time && p.rt > 0 && !q.contains(p))
+                    q.add(p);
+
+            if (!q.isEmpty()) {
+                Process cur = q.poll();
+                int exec = Math.min(cur.rt, tq);
+                gantt.add(cur.id);
+                time += exec;
+                timeline.add(time);
+                cur.rt -= exec;
+
+                if (preemptive) {
+                    for (Process p : list)
+                        if (p.at > time - exec && p.at <= time && p.rt > 0 && !q.contains(p))
+                            q.add(p);
+                }
+
+                if (cur.rt > 0) q.add(cur);
+                else { cur.ct = time; done++; }
+            } else {
+                gantt.add("Idle");
+                time++;
+                timeline.add(time);
+            }
+        }
+        printResult(list, gantt, timeline, preemptive);
+    }
+
+    static void printResult(List<Process> list, List<String> gantt, List<Integer> timeline, boolean preemptive) {
+        double totalWT = 0, totalTAT = 0;
+        for (Process p : list) {
+            p.tat = p.ct - p.at;
+            p.wt = p.tat - p.bt;
+            totalWT += p.wt;
+            totalTAT += p.tat;
+        }
+        double avgWT = totalWT / list.size();
+        double avgTAT = totalTAT / list.size();
+        int totalTime = timeline.get(timeline.size() - 1);
+        long idle = gantt.stream().filter(x -> x.equals("Idle")).count();
+        double util = ((double) (totalTime - idle) / totalTime) * 100;
+
+        System.out.println("\n=== " + (preemptive ? "Round Robin (Preemptive)" : "Round Robin (Non-Preemptive)") + " ===");
+        System.out.print("Gantt Chart:\nTime: ");
+        for (int t : timeline) System.out.print(t + " ");
+        System.out.print("\nProc: ");
+        for (String g : gantt) System.out.print(g + " ");
+        System.out.println();
+
+        System.out.println("\nOutput:");
+        System.out.printf("%-8s %-14s %-12s %-18s %-16s %-12s\n",
+                "Process", "Arrival Time", "Burst Time", "Completion Time", "Turnaround Time", "Waiting Time");
+        list.sort(Comparator.comparing(p -> p.id));
+        for (Process p : list)
+            System.out.printf("%-8s %-14d %-12d %-18d %-16d %-12d\n",
+                    p.id, p.at, p.bt, p.ct, p.tat, p.wt);
+
+        System.out.println("\nPerformance Metrics:");
+        System.out.printf("CPU Utilization: %.1f%%\n", util);
+        System.out.printf("Average Waiting Time (AWT): %.1f\n", avgWT);
+        System.out.printf("•Average Turnaround Time (ATT): %.1f\n", avgTAT);
+    }
+}
